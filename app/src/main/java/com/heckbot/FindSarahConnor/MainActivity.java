@@ -1,7 +1,9 @@
 package com.heckbot.FindSarahConnor;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -61,6 +63,8 @@ public class MainActivity extends Activity {
 
     private Compass mCompass;
 
+    private boolean glass = false;
+
     private boolean debug = true;
     private Bitmap debugScaledWorkBitmap;
 
@@ -73,7 +77,9 @@ public class MainActivity extends Activity {
 
         initializeHUDVars();
 
-        if (Build.MODEL.startsWith("Glass") && Build.MANUFACTURER.startsWith("Google")) {
+        if (Build.MODEL.startsWith("Glass") && Build.MANUFACTURER.startsWith("Google"))  glass = true;
+
+        if(glass){
             ivRedBackground.setAlpha(1f);
             ivRedBackground.setBackgroundColor(Color.argb(255,255,50,50));
         }
@@ -88,13 +94,35 @@ public class MainActivity extends Activity {
 
         stopAnimation();
         releaseCamera();
-        flCameraPreview.removeView(mPreview);
+        if (mPreview != null) {
+            flCameraPreview.removeView(mPreview);
+        }
     }
+
+    private static final int PERMISSION_REQUEST_CAMERA = 1;
 
     @Override
     public void onResume() {
         super.onResume();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISSION_REQUEST_CAMERA);
+                return;
+            }
+        }
+        startCameraPreview();
+    }
 
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == PERMISSION_REQUEST_CAMERA) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startCameraPreview();
+            }
+        }
+    }
+
+    private void startCameraPreview() {
         // Create an instance of Camera
         getCameraInstance();
 
@@ -246,6 +274,11 @@ public class MainActivity extends Activity {
                 List<int[]> fpslist = parameters.getSupportedPreviewFpsRange();
 
                 int[] optimalFPS = getOptimalFrameRate(fpslist);
+
+                if(glass){
+                    optimalFPS[0] = 30000;
+                    optimalFPS[1] = 30000;
+                }
 
                 parameters.setPreviewFpsRange(optimalFPS[0],optimalFPS[1]);
                 parameters.setPreviewSize(optimalSize.width, optimalSize.height);
@@ -846,6 +879,7 @@ public class MainActivity extends Activity {
         ivResultsFaceOutline.requestLayout();
         ivResultsFaceWireframe.setVisibility(View.INVISIBLE);
         ivResultsScan.setY(ivResultsFace.getY());
+        ivResultsScan.setVisibility(View.INVISIBLE);
         tvResultsText1.setWidth(0);
         tvResultsText2.setWidth(0);
         tvResultsText3.setWidth(0);
