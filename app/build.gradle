@@ -2,22 +2,40 @@ plugins {
     id 'com.android.application'
 }
 
+// The release key and its passwords live outside the repo
+def signingFile = rootProject.file('../keystore-findsarahconnor.properties')
+def signing = new Properties()
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
 android {
     namespace "com.heckbot.FindSarahConnor"
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.heckbot.FindSarahConnor"
         minSdk 24
-        targetSdk 34
-        versionCode 7
-        versionName '1.0.1'
+        targetSdk 36
+        versionCode 8
+        versionName '1.0.2'
+    }
+
+    signingConfigs {
+        release {
+            if (signing['storePassword']) {
+                storeFile rootProject.file(signing['storeFile'])
+                storePassword signing['storePassword']
+                keyAlias signing['keyAlias']
+                keyPassword signing['keyPassword'] ?: signing['storePassword']
+            }
+        }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (signing['storePassword']) signingConfig signingConfigs.release
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     
